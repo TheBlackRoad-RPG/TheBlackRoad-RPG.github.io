@@ -36,12 +36,26 @@ To-do:
   height: 2.5rem;
   padding: 0 10px;
   margin-bottom: 0.5rem;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .dataTables_wrapper .dataTables_length label, .dataTables_wrapper .dataTables_filter label {
   display: flex;
   align-items: center;
   margin: 0;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.dataTables_wrapper .dataTables_filter input {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  width: 12em;
+  max-width: 100%;
+  min-width: 0;
+  cursor: text;
 }
 
 .dataTables_wrapper .dataTables_length select {
@@ -52,11 +66,107 @@ To-do:
   color: white !important;
 }
 
-.basic-block, .component-block {
+.basic-block {
   display: flex;
   align-items: center;
   justify-content: left;
   flex-direction: row;
+}
+
+.component-block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: left;
+  flex-direction: row;
+  min-height: 25px;
+}
+
+.component-block .component-label {
+  height: 25px;
+  display: flex;
+  align-items: center;
+  font-size: 0.9em;
+  margin-right: 0.25em;
+  white-space: nowrap;
+}
+
+.component-break {
+  flex-basis: 100%;
+  height: 0;
+}
+
+.component-tip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 25px;
+  height: 25px;
+  cursor: pointer;
+  outline: none;
+}
+
+.component-tip img {
+  width: 25px;
+  height: 25px;
+  vertical-align: unset;
+}
+
+.component-tip:focus-visible {
+  outline: 2px solid #ffcc00;
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+
+.component-tip-text {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 6px);
+  transform: translate(-50%, -4px);
+  white-space: normal;
+  width: max-content;
+  max-width: 220px;
+  text-align: center;
+  background: #111;
+  color: #fff;
+  border: 1px solid #777;
+  border-radius: 4px;
+  padding: 0.25em 0.5em;
+  font-size: 0.8em;
+  line-height: 1.2;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s ease, transform 0.12s ease;
+  z-index: 100;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.component-tip:focus .component-tip-text,
+.component-tip.tip-open .component-tip-text {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .component-tip:hover .component-tip-text {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, 0);
+  }
+}
+
+.shop-block {
+  margin-bottom: 0.25em;
+  font-size: 0.9em;
+  line-height: 1.25;
+}
+
+.shop-label {
+  color: #ffcc00;
+  font-weight: bold;
 }
 
 .basic-block > div {
@@ -159,6 +269,52 @@ forging.lines <- readLines("../the-black-road-rpg/map/src/49-Vendors/Forge Craft
   gsub(pattern = "\t", replacement = "")
 regalia.lines <- readLines("../the-black-road-rpg/map/src/49-Vendors/Forge Regalia.j") |>
   gsub(pattern = "\t", replacement = "")
+
+html.escape <- function(x) {
+  x <- as.character(x)
+  x[is.na(x)] <- ""
+  x <- gsub("&", "&amp;", x, fixed = TRUE)
+  x <- gsub("<", "&lt;", x, fixed = TRUE)
+  x <- gsub(">", "&gt;", x, fixed = TRUE)
+  x <- gsub("\"", "&quot;", x, fixed = TRUE)
+  x
+}
+
+component.tip <- function(path, name) {
+  name <- if (length(name) == 0 || is.na(name)) "" else name
+  safe.name <- html.escape(name)
+  paste0(
+    "<span class=\"component-tip\" tabindex=\"0\" aria-label=\"", safe.name, "\">",
+    "<img src=\"", path, "\" alt=\"\"/>",
+    "<span class=\"component-tip-text\" role=\"tooltip\">", safe.name, "</span>",
+    "</span>"
+  )
+}
+
+build.component.block <- function(paths, names, label = TRUE, per.row = 6) {
+  paths <- as.character(paths)
+  names <- as.character(names)
+  keep <- !is.na(paths) & nzchar(paths)
+  paths <- paths[keep]
+  names <- names[keep]
+  if (length(paths) == 0) return("")
+
+  tips <- mapply(component.tip, paths, names, USE.NAMES = FALSE)
+  pieces <- character()
+  for (i in seq_along(tips)) {
+    if (i > 1 && (i - 1) %% per.row == 0) {
+      pieces <- c(pieces, "<div class=\"component-break\"></div>")
+    }
+    pieces <- c(pieces, tips[i])
+  }
+
+  paste0(
+    "<div class=\"component-block\">",
+    if (label) "<div class=\"component-label\">Components:&nbsp;</div><div class=\"component-break\"></div>" else "",
+    paste(pieces, collapse = ""),
+    "</div>"
+  )
+}
 
 # Construct spline
 df <- tibble(
@@ -401,14 +557,12 @@ for (i in 1:nrow(regalia.df)) {
   regalia.df$cost.div[i] <- if_else(length(essence) == 0, "", paste0("<div class=\"component-block\" style=\"height: 25px;\"><div style=\"height: 100%;\"><img src=\"", essence.path, "\" style=\"width: 25px; vertical-align: unset; height: 25px;\"/></div><div style=\"margin: auto 0.25em; font-size: 0.9em;\">", essence, "</div></div>"))
 }
 
-regalia.df$component.div <- "<div class=\"component-block\" style=\"height: 25px;\"><div style=\"margin: auto 0; font-size: 0.9em;\">Components:&nbsp;</div>"
-
-for (index in 1:6) {
-  i <- paste0("path.index.", index)
-  for (j in 1:nrow(regalia.df)) {
-    regalia.df$component.div[j] <- paste0(regalia.df$component.div[j], if_else(!is.na(regalia.df[[i]][j]), paste0("<div style=\"height: 100%;\"><img src=\"", regalia.df[j, i], "\" title=\"", regalia.df[j, paste0("name.index.", index, ".plain")], "\" style=\"width: 25px; vertical-align: unset; height: 25px;\"//></div><div style=\"position: absolute; visibility: hidden;\">", regalia.df[j, paste0("name.index.", index, ".plain")], "</div>"), ""))
-  }
-}
+regalia.df$component.div <- sapply(seq_len(nrow(regalia.df)), \(j) {
+  index <- 1:6
+  paths <- vapply(index, \(k) as.character(regalia.df[[paste0("path.index.", k)]][j]), character(1))
+  names <- vapply(index, \(k) as.character(regalia.df[[paste0("name.index.", k, ".plain")]][j]), character(1))
+  build.component.block(paths, names)
+})
 
 regalia.df$reg.present.div <- paste0("<div class=\"component-block-col\" style=\"min-width: 200px;\">", regalia.df$vendor.div, regalia.df$cost.div, regalia.df$component.div, "</div>")
 
@@ -454,17 +608,12 @@ crafting.df <- crafting.df |>
          across(.cols = starts_with("name.index."), ~ if_else(!is.na(.x), gsub(pattern = "(<span style='color: #[A-Za-z0-9]+'>|</span>)", replacement = "", x = .x), ""), .names = "{.col}.plain"),
          materials.div = paste0("<div class=\"component-block\" style=\"height: 25px;\"><div style=\"height: 100%;\"><img src=\"", crafting.materials.path, "\" style=\"width: 25px; vertical-align: unset; height: 25px;\"/></div><div style=\"margin: auto 0.25em; font-size: 0.9em;\">", craft.mats, "</div></div>"))
 
-crafting.df$component.div <- if_else(crafting.df$plain.component.list != "", "<div class=\"component-block\" style=\"height: 25px;\"><div style=\"margin: auto 0; font-size: 0.9em;\">Components:&nbsp;</div>", "") 
-for (index in 1:8) {
-  i <- paste0("path.index.", index)
-  for (j in 1:nrow(crafting.df)) {
-    crafting.df$component.div[j] <- paste0(crafting.df$component.div[j], if_else(!is.na(crafting.df[[i]][j]), paste0("<div style=\"height: 100%;\"><img src=\"", crafting.df[j, i], "\" title=\"", crafting.df[j, paste0("name.index.", index, ".plain")], "\" style=\"width: 25px; vertical-align: unset; height: 25px;\"//></div><div style=\"position: absolute; visibility: hidden;\">", crafting.df[j, paste0("name.index.", index, ".plain")], "</div>"), ""))
-  }
-}
-
-for (i in 1:nrow(crafting.df)) {
-  crafting.df$component.div[i] <- if_else(crafting.df$plain.component.list[i] != "", paste0(crafting.df$component.div[i], "</div>"), "") 
-}
+crafting.df$component.div <- sapply(seq_len(nrow(crafting.df)), \(j) {
+  index <- 1:8
+  paths <- vapply(index, \(k) as.character(crafting.df[[paste0("path.index.", k)]][j]), character(1))
+  names <- vapply(index, \(k) as.character(crafting.df[[paste0("name.index.", k, ".plain")]][j]), character(1))
+  build.component.block(paths, names)
+})
 
 crafting.df$present.div <- paste0("<div class=\"component-block-col\"><div style=\"height: 25px; margin: auto 0; font-size: 0.9em;\">", crafting.df$vendor, "</div>", crafting.df$materials.div, crafting.df$component.div, "</div>")
 
@@ -536,23 +685,20 @@ forge.df$cost.div <- sapply(1:nrow(forge.df), \(index) {
   if (check.gold & check.crafting.materials) return (paste0("<div class=\"component-block\" style=\"height: 25px;\"><div style=\"height: 100%;\"><img src=\"", gold.path, "\" style=\"width: 25px; vertical-align: unset; height: 25px;\"/></div><div style=\"margin: auto 0.25em; font-size: 0.9em;\">", forge.df$gold[index], "</div><div style=\"height: 100%;\"><img src=\"", crafting.materials.path, "\" style=\"width: 25px; vertical-align: unset; height: 25px;\"/></div><div style=\"margin: auto 0.25em; font-size: 0.9em;\">", forge.df$crafting.mats[index], "</div></div>"))
 })
 
-forge.df$component.div <- "<div class=\"component-block\" style=\"height: 25px;\"><div style=\"margin: auto 0; font-size: 0.9em;\">Components:&nbsp;</div>"
-
-for (index in 0:11) {
-  i <- paste0("path.index.", index)
-  for (j in 1:nrow(forge.df)) {
-    forge.df$component.div[j] <- paste0(forge.df$component.div[j], if_else(!is.na(forge.df[[i]][j]), paste0("<div style=\"height: 100%;\"><img src=\"", forge.df[j, i], "\" title=\"", forge.df[j, paste0("name.index.", index, ".plain")], "\" style=\"width: 25px; vertical-align: unset; height: 25px;\"//></div><div style=\"position: absolute; visibility: hidden;\">", forge.df[j, paste0("name.index.", index, ".plain")], "</div>"), ""))
-  }
-}
+forge.df$component.div <- sapply(seq_len(nrow(forge.df)), \(j) {
+  index <- 0:11
+  paths <- vapply(index, \(k) as.character(forge.df[[paste0("path.index.", k)]][j]), character(1))
+  names <- vapply(index, \(k) as.character(forge.df[[paste0("name.index.", k, ".plain")]][j]), character(1))
+  build.component.block(paths, names)
+})
 
 forge.df$forge.present.div <- paste0("<div class=\"component-block-col\" style=\"min-width: 200px;\">", forge.df$vendor.div, forge.df$cost.div, forge.df$component.div,  "</div>")
 
 # All other formatted info ------------------------------------------------
 
-other.df <- unit.df |> 
-  select(name, items.sold) |>
-  rename(vendor = name) |> 
-  bind_rows(drop.data |> select(source, item.rawcode) |> rename(items.sold = item.rawcode, vendor = source)) |>
+other.df <- drop.data |>
+  select(source, item.rawcode) |>
+  rename(items.sold = item.rawcode, vendor = source) |>
   left_join(df |> select(rawcode, name) |> rename(item.name = name), by = join_by(items.sold == rawcode)) |>
   mutate(forge.flag = grepl("^Forge", item.name),
          item.name = if_else(forge.flag, gsub(pattern = "Forge (.*)", replacement = "\\1", x = item.name), item.name)) |>
@@ -560,6 +706,14 @@ other.df <- unit.df |>
   chop(vendor)
 
 other.df$vendor <- sapply(other.df$vendor, paste, collapse = "; ")
+
+shop.df <- unit.df |>
+  select(shop = name, items.sold) |>
+  distinct() |>
+  left_join(df |> select(rawcode, name), by = join_by(items.sold == rawcode)) |>
+  filter(!grepl("^Forge", name)) |>
+  group_by(items.sold) |>
+  summarise(shop.names = paste(sort(unique(shop)), collapse = "; "), .groups = "drop")
 
 # Hard-coded updates to item.df ------------------------------------------------
 
@@ -614,6 +768,7 @@ item.df <- df |> mutate(
   name.clean = gsub("(</span>)|(<span style='color: #.*'>)", "", name)) |>
   left_join(y = icon.data, by = join_by(icon)) |>
   left_join(y = other.df, by = join_by(rawcode == items.sold)) |>
+  left_join(y = shop.df, by = join_by(rawcode == items.sold)) |>
   left_join(y = crafting.df |> select(items.sold, present.div), by = join_by(rawcode == items.sold)) |>
   left_join(y = forge.df |> select(forge.link, forge.present.div), by = join_by(rawcode == forge.link)) |>
   left_join(y = regalia.df |> select(items.sold, reg.present.div), by = join_by(rawcode == items.sold))
@@ -635,8 +790,14 @@ item.cleaned.df <- item.df |>
   arrange(rarity, level, name.clean)
 
 item.cleaned.df |>
-  select(name, path, level, rarity, tooltip, prio, vendor) |>
-  rename(restriction = prio, acquisition = vendor) |>
+  mutate(acquisition = if_else(
+    (!is.na(shop.names) & nzchar(shop.names)) & (!is.na(vendor) & nzchar(vendor)),
+    paste0(shop.names, "; ", vendor),
+    if_else(!is.na(shop.names) & nzchar(shop.names), shop.names,
+            if_else(!is.na(vendor) & nzchar(vendor), vendor, NA_character_))
+  )) |>
+  select(name, path, level, rarity, tooltip, prio, acquisition) |>
+  rename(restriction = prio) |>
   rowwise() |>
   mutate(tooltip = unlist(tooltip)) |>
   write.csv("./data/item_data.csv", row.names = FALSE)
@@ -682,7 +843,10 @@ item.cleaned.df |>
                            if_else(!is.na(prio), paste0("<br><span style='color: #ff0000;'>", prio, "</span>"), "")),
          icon.block = paste0("<img src=\"", path, "\"/>"),
          basic.block = paste0("<div class=\"basic-block\"><div>", icon.block, "</div><div>", name.aug, "</div>")) |>
-  mutate(vendor = paste0("<div><div>", if_else(!is.na(vendor), vendor, ""), "</div>", if_else(!is.na(forge.present.div), forge.present.div, ""), if_else(!is.na(reg.present.div), reg.present.div, ""), if_else(!is.na(present.div), present.div, ""), "</div>") ,
+  mutate(shop.div = if_else(!is.na(shop.names) & nzchar(shop.names),
+                            paste0("<div class=\"shop-block\"><div class=\"shop-label\">Purchased from:</div><div class=\"shop-names\">", shop.names, "</div></div>"),
+                            ""),
+         vendor = paste0("<div>", shop.div, "<div>", if_else(!is.na(vendor), vendor, ""), "</div>", if_else(!is.na(forge.present.div), forge.present.div, ""), if_else(!is.na(reg.present.div), reg.present.div, ""), if_else(!is.na(present.div), present.div, ""), "</div>") ,
          present.div = NULL) |>
   select(basic.block, tooltip, vendor, level, professions, warrior.only, equip) |>
   datatable(
@@ -847,13 +1011,12 @@ item.cleaned.df |>
         + '.compare-grid{display:flex;flex-wrap:wrap;gap:0.75em;}'
         + '.compare-card{position:relative;flex:1 1 220px;max-width:320px;border:1px solid #555;border-radius:6px;padding:0.6em;background:#1f1f1f;}'
         + '.compare-card .basic-block{padding-right:1.5em;}'
-        + '.compare-card .component-block{flex-wrap:wrap !important;height:auto !important;}'
-        + '.compare-card .component-block > div{height:auto !important;}'
+        + '.compare-card .component-block{height:auto !important;}'
         + '.compare-remove{position:absolute;top:0.2em;right:0.2em;background:none;border:0;color:#aaa;font-size:1.1em;cursor:pointer;}'
         + '.compare-label{color:#9ad;font-size:0.8em;margin-top:0.5em;}'
         + '.compare-toggle{margin-right:0.35em;vertical-align:middle;}'
         + '</style>'));
-      var comparePanel = $('<div class="compare-panel"><div class="compare-head"><span>Compare</span><button type="button" class="compare-clear">Clear</button></div><div class="compare-grid"></div></div>');
+      var comparePanel = $('<div class=\"compare-panel\"><div class=\"compare-head\"><span>Compare</span><button type=\"button\" class=\"compare-clear\">Clear</button></div><div class=\"compare-grid\"></div></div>');
       helpPanel.after(comparePanel);
 
       function asHtml(value) {
@@ -868,8 +1031,8 @@ item.cleaned.df |>
           var row = api.row(idx);
           var data = row.data();
           if (!data) return;
-          var card = $('<div class="compare-card"></div>');
-          var remove = $('<button type="button" class="compare-remove" title="Remove">&times;</button>');
+          var card = $('<div class=\"compare-card\"></div>');
+          var remove = $('<button type=\"button\" class=\"compare-remove\" title=\"Remove\">&times;</button>');
           remove.on('click', function() {
             delete selected[idx];
             $(row.node()).find('.compare-toggle').prop('checked', false);
@@ -877,8 +1040,8 @@ item.cleaned.df |>
           });
           card.append(remove);
           card.append($('<div></div>').html(data[0]));
-          card.append($('<div class="compare-label">Description</div>'), $('<div></div>').html(asHtml(data[1])));
-          card.append($('<div class="compare-label">Acquisition</div>'), $('<div></div>').html(asHtml(data[2])));
+          card.append($('<div class=\"compare-label\">Description</div>'), $('<div></div>').html(asHtml(data[1])));
+          card.append($('<div class=\"compare-label\">Acquisition</div>'), $('<div></div>').html(asHtml(data[2])));
           grid.append(card);
         });
       }
@@ -890,7 +1053,7 @@ item.cleaned.df |>
           if (!nameDiv.length) return;
           var cb = nameDiv.find('.compare-toggle');
           if (!cb.length) {
-            cb = $('<input type="checkbox" class="compare-toggle" title="Compare this item"/>');
+            cb = $('<input type=\"checkbox\" class=\"compare-toggle\" title=\"Compare this item\"/>');
             cb.on('change', function() {
               if (this.checked) selected[idx] = true; else delete selected[idx];
               renderCompare();
@@ -908,11 +1071,35 @@ item.cleaned.df |>
       });
 
       api.on('draw', function() {
+        $('.component-tip.tip-open').removeClass('tip-open');
         addCompareToggles();
         renderCompare();
       });
       addCompareToggles();
       renderCompare();
+
+      $(document).off('click.tbrtip').on('click.tbrtip', '.component-tip', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var tip = $(this);
+        var isOpen = tip.hasClass('tip-open');
+        $('.component-tip.tip-open').removeClass('tip-open');
+        if (isOpen) {
+          tip.blur();
+        } else {
+          tip.addClass('tip-open');
+        }
+      });
+      $(document).off('click.tbrtipoutside').on('click.tbrtipoutside', function() {
+        $('.component-tip.tip-open').removeClass('tip-open');
+        $('.component-tip:focus').blur();
+      });
+      $(document).off('keydown.tbrtip').on('keydown.tbrtip', function(e) {
+        if (e.key === 'Escape') {
+          $('.component-tip.tip-open').removeClass('tip-open');
+          $('.component-tip:focus').blur();
+        }
+      });
 
       $(document).on('keydown.tbrkeys', function(e) {
         if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
