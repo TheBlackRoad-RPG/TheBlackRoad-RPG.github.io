@@ -169,6 +169,25 @@ To-do:
   font-weight: bold;
 }
 
+.sources-block {
+  margin-bottom: 0.25em;
+  font-size: 0.9em;
+  line-height: 1.25;
+}
+
+.source-row {
+  margin-bottom: 0.15em;
+}
+
+.source-row:last-child {
+  margin-bottom: 0;
+}
+
+.source-label {
+  color: #ffcc00;
+  font-weight: bold;
+}
+
 .basic-block > div {
   padding: 0 0.5em;
 }
@@ -314,6 +333,34 @@ build.component.block <- function(paths, names, label = TRUE, per.row = 6) {
     paste(pieces, collapse = ""),
     "</div>"
   )
+}
+
+build.sources.block <- function(types, sources) {
+  labels <- c(Quest = "Quests", Region = "Regions", Drop = "Drops")
+  types <- as.character(types)
+  sources <- as.character(sources)
+  keep <- !is.na(types) & !is.na(sources) & nzchar(sources)
+  types <- types[keep]
+  sources <- sources[keep]
+  if (length(sources) == 0) return("")
+
+  ordered.types <- c(
+    intersect(names(labels), unique(types)),
+    sort(setdiff(unique(types), names(labels)))
+  )
+  rows <- vapply(ordered.types, \(type) {
+    vals <- sort(unique(sources[types == type]))
+    vals <- vals[nzchar(vals)]
+    if (length(vals) == 0) return("")
+    label <- if (type %in% names(labels)) paste0(labels[[type]], ":") else paste0(type, ":")
+    paste0(
+      "<div class=\"source-row\"><span class=\"source-label\">", html.escape(label), "</span> ",
+      "<span class=\"source-list\">", html.escape(paste(vals, collapse = "; ")), "</span></div>"
+    )
+  }, character(1))
+  rows <- rows[nzchar(rows)]
+  if (length(rows) == 0) return("")
+  paste0("<div class=\"sources-block\">", paste(rows, collapse = ""), "</div>")
 }
 
 # Construct spline
@@ -707,6 +754,26 @@ other.df <- drop.data |>
 
 other.df$vendor <- sapply(other.df$vendor, paste, collapse = "; ")
 
+drop.sources <- drop.data |>
+  select(items.sold = item.rawcode, source, source.type) |>
+  mutate(
+    source = trimws(gsub("[[:space:]]+", " ", source)),
+    source.type = trimws(if_else(is.na(source.type), "", source.type)),
+    source.type = case_when(
+      tolower(source.type) == "quest" ~ "Quest",
+      tolower(source.type) == "region" ~ "Region",
+      !nzchar(source.type) ~ "Drop",
+      TRUE ~ source.type
+    )
+  ) |>
+  filter(!is.na(source), nzchar(source)) |>
+  left_join(df |> select(rawcode, name) |> rename(item.name = name), by = join_by(items.sold == rawcode)) |>
+  mutate(forge.flag = grepl("^Forge", item.name)) |>
+  filter(!forge.flag) |>
+  distinct(items.sold, source.type, source) |>
+  group_by(items.sold) |>
+  summarise(other.div = build.sources.block(source.type, source), .groups = "drop")
+
 shop.df <- unit.df |>
   select(shop = name, items.sold) |>
   distinct() |>
@@ -768,6 +835,7 @@ item.df <- df |> mutate(
   name.clean = gsub("(</span>)|(<span style='color: #.*'>)", "", name)) |>
   left_join(y = icon.data, by = join_by(icon)) |>
   left_join(y = other.df, by = join_by(rawcode == items.sold)) |>
+  left_join(y = drop.sources, by = join_by(rawcode == items.sold)) |>
   left_join(y = shop.df, by = join_by(rawcode == items.sold)) |>
   left_join(y = crafting.df |> select(items.sold, present.div), by = join_by(rawcode == items.sold)) |>
   left_join(y = forge.df |> select(forge.link, forge.present.div), by = join_by(rawcode == forge.link)) |>
@@ -846,7 +914,7 @@ item.cleaned.df |>
   mutate(shop.div = if_else(!is.na(shop.names) & nzchar(shop.names),
                             paste0("<div class=\"shop-block\"><div class=\"shop-label\">Purchased from:</div><div class=\"shop-names\">", shop.names, "</div></div>"),
                             ""),
-         vendor = paste0("<div>", shop.div, "<div>", if_else(!is.na(vendor), vendor, ""), "</div>", if_else(!is.na(forge.present.div), forge.present.div, ""), if_else(!is.na(reg.present.div), reg.present.div, ""), if_else(!is.na(present.div), present.div, ""), "</div>") ,
+         vendor = paste0("<div>", shop.div, if_else(!is.na(other.div), other.div, ""), if_else(!is.na(forge.present.div), forge.present.div, ""), if_else(!is.na(reg.present.div), reg.present.div, ""), if_else(!is.na(present.div), present.div, ""), "</div>") ,
          present.div = NULL) |>
   select(basic.block, tooltip, vendor, level, professions, warrior.only, equip) |>
   datatable(
