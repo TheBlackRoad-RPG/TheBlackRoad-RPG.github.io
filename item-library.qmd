@@ -662,7 +662,7 @@ crafting.df$component.div <- sapply(seq_len(nrow(crafting.df)), \(j) {
   build.component.block(paths, names)
 })
 
-crafting.df$present.div <- paste0("<div class=\"component-block-col\"><div style=\"height: 25px; margin: auto 0; font-size: 0.9em;\">", crafting.df$vendor, "</div>", crafting.df$materials.div, crafting.df$component.div, "</div>")
+crafting.df$present.div <- paste0("<div class=\"component-block-col\"><div style=\"height: 25px; margin: auto 0; font-size: 0.9em;\"><strong style='color: #ffcc00;'>", crafting.df$craft.profession, "</strong> &mdash; Level ", crafting.df$craft.level, "</div>", crafting.df$materials.div, crafting.df$component.div, "</div>")
 
 # Build fields from forging.lines ---------------------------------------------
 
