@@ -1,5 +1,5 @@
 ---
-title: "[BETA] TBR 1.39h Item Library"
+title: "TBR 1.39h Item Library"
 format:
   html:
     grid:
@@ -631,7 +631,7 @@ crafting.df <- tibble(
                                       between(internal.index, 60, 119) ~ "Armorsmith",
                                       between(internal.index, 120, 179) ~ "Alchemist",
                                       between(internal.index, 180, 239) ~ "Goldsmith"),
-         vendor = paste0(craft.profession, " &mdash; Level ", craft.level))
+         vendor = paste0(craft.profession, " - Level ", craft.level))
 
 for (i in 1:8) {
   crafting.df[, paste0("index.", i)] <- sapply(crafting.df$internal.index, \(x) {
@@ -662,7 +662,7 @@ crafting.df$component.div <- sapply(seq_len(nrow(crafting.df)), \(j) {
   build.component.block(paths, names)
 })
 
-crafting.df$present.div <- paste0("<div class=\"component-block-col\"><div style=\"height: 25px; margin: auto 0; font-size: 0.9em;\"><strong style='color: #ffcc00;'>", crafting.df$craft.profession, "</strong> &mdash; Level ", crafting.df$craft.level, "</div>", crafting.df$materials.div, crafting.df$component.div, "</div>")
+crafting.df$present.div <- paste0("<div class=\"component-block-col\"><div style=\"height: 25px; margin: auto 0; font-size: 0.9em;\"><strong style='color: #ffcc00;'>", crafting.df$craft.profession, "</strong> - Level ", crafting.df$craft.level, "</div>", crafting.df$materials.div, crafting.df$component.div, "</div>")
 
 # Build fields from forging.lines ---------------------------------------------
 
@@ -894,7 +894,7 @@ is.equip <- function(name.clean, rarity, tooltip) {
 }
 
 profession.df <- crafting.df |>
-  mutate(craft.profession = sub(" &mdash;.*", "", vendor)) |>
+  mutate(craft.profession = sub(" - .*", "", vendor)) |>
   distinct(items.sold, craft.profession) |>
   group_by(items.sold) |>
   summarise(professions = paste0("|", paste(craft.profession, collapse = "|"), "|"))
